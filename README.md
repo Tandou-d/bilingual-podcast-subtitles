@@ -34,7 +34,7 @@
 
 ## 🚀 10 秒安装 / Quick Install (Chrome / Edge / Arc / Brave)
 
-1. 前往本仓库右侧 **Releases** 下载最新的 `bilingual-podcast-subtitles-v1.1.0.zip` 并解压（或直接 `git clone` 本仓库）。
+1. 前往本仓库右侧 **Releases** 下载最新的 `bilingual-podcast-subtitles-v1.1.1.zip` 并解压（或直接 `git clone` 本仓库）。
 2. 在浏览器地址栏输入 `chrome://extensions/` 并回车。
 3. 打开右上角 **开发者模式（Developer mode）**。
 4. 点击左上角 **加载已解压的扩展程序（Load unpacked）**，选择解压后的文件夹即可。

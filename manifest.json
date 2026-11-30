@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "全站视频双语字幕 Pro",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "YouTube 及全站 HTML5 视频原生双语字幕：智能整句合并零闪烁、独立置顶播客悬浮字幕窗、免 Key 免费翻译 + 大模型 API 自由切换",
   "icons": {
     "16": "icons/icon16.png",

@@ -30,15 +30,36 @@ function extractApiError(errText) {
   return String(errText).trim().slice(0, 320);
 }
 
-async function fetchWithRetry(fetchImpl, url, init, retries = 2, baseDelayMs = 800) {
-  let res = await fetchImpl(url, init);
-  for (let attempt = 0; attempt < retries; attempt++) {
-    if (res.ok) return res;
-    if (![429, 500, 502, 503, 504].includes(res.status)) return res;
+function withTimeout(init = {}, timeoutMs = 15000) {
+  if (init && init.signal) return init;
+  if (typeof AbortController === 'undefined') return init;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return {
+    init: { ...init, signal: controller.signal },
+    cleanup: () => clearTimeout(timer)
+  };
+}
+
+async function fetchWithRetry(fetchImpl, url, init, retries = 2, baseDelayMs = 700, timeoutMs = 15000) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const wrapped = withTimeout(init, timeoutMs);
+    const reqInit = wrapped.init || init;
+    try {
+      const res = await fetchImpl(url, reqInit);
+      if (wrapped.cleanup) wrapped.cleanup();
+      if (res.ok || ![429, 500, 502, 503, 504].includes(res.status) || attempt === retries) {
+        return res;
+      }
+    } catch (err) {
+      if (wrapped.cleanup) wrapped.cleanup();
+      lastErr = err;
+      if (attempt === retries) throw err;
+    }
     await new Promise((r) => setTimeout(r, baseDelayMs * (attempt + 1)));
-    res = await fetchImpl(url, init);
   }
-  return res;
+  throw lastErr || new Error('请求超时');
 }
 
 function parseJsonFromLlm(raw) {
@@ -124,13 +145,20 @@ export async function translateWithGoogle(texts, targetLang, fetchImpl = fetch) 
   )}&dt=t`;
 
   const body = new URLSearchParams({ q: joined }).toString();
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+  const res = await fetchWithRetry(
+    fetchImpl,
+    url,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+      },
+      body
     },
-    body
-  });
+    1,
+    500,
+    10000
+  );
 
   if (!res.ok) {
     throw new Error(`Google 翻译请求失败 (${res.status})`);
@@ -176,9 +204,14 @@ async function getMicrosoftEdgeToken(fetchImpl = fetch, forceRefresh = false) {
     return msTokenCache.token;
   }
 
-  const res = await fetchImpl('https://edge.microsoft.com/translate/auth', {
-    method: 'GET'
-  });
+  const res = await fetchWithRetry(
+    fetchImpl,
+    'https://edge.microsoft.com/translate/auth',
+    { method: 'GET' },
+    1,
+    400,
+    8000
+  );
   if (!res.ok) {
     throw new Error(`获取微软翻译令牌失败 (${res.status})`);
   }
@@ -206,14 +239,21 @@ export async function translateWithMicrosoft(texts, targetLang, fetchImpl = fetc
     msTo
   )}&api-version=3.0&includeSentenceLength=false`;
 
-  const res = await fetchImpl(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json'
+  const res = await fetchWithRetry(
+    fetchImpl,
+    url,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(cleaned.map((Text) => ({ Text })))
     },
-    body: JSON.stringify(cleaned.map((Text) => ({ Text })))
-  });
+    1,
+    500,
+    10000
+  );
 
   if (res.status === 401 && !retried) {
     return translateWithMicrosoft(cleaned, targetLang, fetchImpl, true);

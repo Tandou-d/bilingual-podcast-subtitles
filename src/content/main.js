@@ -133,6 +133,8 @@
       this.sessionToken = 0;
       this.schedulerRunning = false;
       this.schedulerWake = false;
+      this.expressRunning = false;
+      this.errorCooldownUntil = 0;
       this.inFlightCueIds = new Set();
       this.shownFallbackNotice = false;
       this.lastError = '';
@@ -586,11 +588,11 @@
       video.addEventListener('timeupdate', () => this.syncCurrentCue(false));
       video.addEventListener('seeked', () => {
         this.syncCurrentCue(true);
-        this.wakeScheduler();
+        this.wakeScheduler(true);
       });
       video.addEventListener('playing', () => {
         this.syncCurrentCue(true);
-        this.wakeScheduler();
+        this.wakeScheduler(true);
       });
       video.addEventListener('pause', () => this.syncCurrentCue(true));
       return video;
@@ -948,8 +950,12 @@
             const cue = this.cues[idx];
             this.overlay.renderCue(cue);
             this.overlay.highlightDrawerCue(cue.id);
+            this.ensureLookahead(idx);
           } else {
             this.overlay.renderCue(null);
+            // Also keep lookahead warm during pauses between sentences
+            const nextIdx = this.cues.findIndex((c) => c.end >= this.videoEl.currentTime);
+            if (nextIdx >= 0) this.ensureLookahead(nextIdx);
           }
         }
       }
@@ -969,10 +975,131 @@
       }
     }
 
-    wakeScheduler() {
+    ensureLookahead(anchorIdx) {
+      if (Date.now() < this.errorCooldownUntil) return;
+      const cue = this.cues[anchorIdx];
+
+      // Express lane: if the active cue itself is untranslated while another batch is in flight,
+      // launch a small high-priority batch immediately so seeking never waits behind old prefetch
+      if (
+        cue &&
+        !cue.translation &&
+        !this.inFlightCueIds.has(cue.id) &&
+        this.schedulerRunning &&
+        !this.expressRunning
+      ) {
+        this.runExpressBatch(anchorIdx, this.sessionToken);
+      }
+
+      // Rolling lookahead: ensure the next 28 cues are continuously prefetched during long playback
+      if (!this.schedulerRunning) {
+        const end = Math.min(this.cues.length - 1, anchorIdx + 28);
+        for (let i = anchorIdx; i <= end; i++) {
+          const c = this.cues[i];
+          if (!c.translation && !this.inFlightCueIds.has(c.id)) {
+            this.wakeScheduler();
+            break;
+          }
+        }
+      }
+    }
+
+    wakeScheduler(resetCooldown = false) {
+      if (resetCooldown) this.errorCooldownUntil = 0;
       this.schedulerWake = true;
       if (!this.schedulerRunning) {
         this.runScheduler(this.sessionToken);
+      }
+    }
+
+    async translateIndices(indices, token) {
+      if (!indices.length || token !== this.sessionToken) return { ok: true, skipped: true };
+
+      const batchCues = indices.map((i) => this.cues[i]);
+      batchCues.forEach((c) => this.inFlightCueIds.add(c.id));
+
+      const firstIdx = indices[0];
+      const prevContext = [];
+      for (let p = Math.max(0, firstIdx - 2); p < firstIdx; p++) {
+        const pc = this.cues[p];
+        prevContext.push(pc.translation ? `${pc.text} => ${pc.translation}` : pc.text);
+      }
+
+      const res = await safeSendMessage({
+        type: 'TRANSLATE_BATCH',
+        texts: batchCues.map((c) => c.text),
+        settings: this.settings,
+        context: {
+          videoTitle: this.videoTitle,
+          prevContext
+        }
+      });
+
+      batchCues.forEach((c) => this.inFlightCueIds.delete(c.id));
+      if (token !== this.sessionToken) return { ok: false, aborted: true };
+
+      if (res && res.ok && Array.isArray(res.translations)) {
+        this.lastError = '';
+        this.errorCooldownUntil = 0;
+        if (res.fallbackFrom && !this.shownFallbackNotice) {
+          this.shownFallbackNotice = true;
+          this.overlay.showToast(
+            `${getEngineLabel(res.fallbackFrom)} 不可用，已自动切换为 ${getEngineLabel(res.engineUsed)}`,
+            'warn',
+            4200
+          );
+        }
+
+        batchCues.forEach((cue, idx) => {
+          const tr = res.translations[idx] || cue.text;
+          cue.translation = tr;
+          this.cacheMap[cue.hash] = tr;
+          this.overlay.updateDrawerCueTranslation(cue.id, tr);
+        });
+
+        this.scheduleCacheSave();
+        this.syncCurrentCue(true);
+
+        const doneCount = this.cues.filter((c) => Boolean(c.translation)).length;
+        this.statusText =
+          doneCount >= this.cues.length
+            ? `翻译完成（${doneCount} 句 · ${getEngineLabel(res.engineUsed)}）`
+            : `翻译中 ${doneCount}/${this.cues.length} · ${getEngineLabel(res.engineUsed)}`;
+        return { ok: true };
+      }
+
+      const rawErr = (res && res.error) || '翻译请求失败';
+      const isInvalidated = /context invalidated/i.test(rawErr) || !isExtAlive();
+      this.lastError = isInvalidated
+        ? '扩展已更新，请按 ⌘R 刷新当前视频页后生效'
+        : rawErr;
+      this.statusText = isInvalidated ? this.lastError : `翻译出错：${this.lastError}`;
+      this.errorCooldownUntil = isInvalidated ? Date.now() + 60000 : Date.now() + 5000;
+      this.overlay.showToast(
+        isInvalidated ? this.lastError : `翻译失败：${this.lastError}`,
+        'err',
+        4500
+      );
+      return { ok: false };
+    }
+
+    async runExpressBatch(anchorIdx, token) {
+      if (this.expressRunning) return;
+      this.expressRunning = true;
+      try {
+        const picked = [];
+        const maxIdx = Math.min(this.cues.length - 1, anchorIdx + 5);
+        for (let i = anchorIdx; i <= maxIdx; i++) {
+          const c = this.cues[i];
+          if (!c.translation && !this.inFlightCueIds.has(c.id)) {
+            picked.push(i);
+          }
+        }
+        if (picked.length > 0) {
+          await this.translateIndices(picked, token);
+        }
+      } finally {
+        this.expressRunning = false;
       }
     }
 
@@ -1023,78 +1150,22 @@
           const indices = this.pickNextBatchIndices();
           if (indices.length === 0) break;
 
-          const batchCues = indices.map((i) => this.cues[i]);
-          batchCues.forEach((c) => this.inFlightCueIds.add(c.id));
+          const outcome = await this.translateIndices(indices, token);
+          if (!outcome.ok) break;
 
-          const firstIdx = indices[0];
-          const prevContext = [];
-          for (let p = Math.max(0, firstIdx - 2); p < firstIdx; p++) {
-            const pc = this.cues[p];
-            prevContext.push(pc.translation ? `${pc.text} => ${pc.translation}` : pc.text);
-          }
-
-          const res = await safeSendMessage({
-            type: 'TRANSLATE_BATCH',
-            texts: batchCues.map((c) => c.text),
-            settings: this.settings,
-            context: {
-              videoTitle: this.videoTitle,
-              prevContext
-            }
-          });
-
-          batchCues.forEach((c) => this.inFlightCueIds.delete(c.id));
-          if (token !== this.sessionToken) break;
-
-          if (res && res.ok && Array.isArray(res.translations)) {
-            this.lastError = '';
-            if (res.fallbackFrom && !this.shownFallbackNotice) {
-              this.shownFallbackNotice = true;
-              this.overlay.showToast(
-                `${getEngineLabel(res.fallbackFrom)} 不可用，已自动切换为 ${getEngineLabel(res.engineUsed)}`,
-                'warn',
-                4200
-              );
-            }
-
-            batchCues.forEach((cue, idx) => {
-              const tr = res.translations[idx] || cue.text;
-              cue.translation = tr;
-              this.cacheMap[cue.hash] = tr;
-              this.overlay.updateDrawerCueTranslation(cue.id, tr);
-            });
-
-            this.scheduleCacheSave();
-            this.syncCurrentCue(true);
-
-            const doneCount = this.cues.filter((c) => Boolean(c.translation)).length;
-            this.statusText =
-              doneCount >= this.cues.length
-                ? `翻译完成（${doneCount} 句 · ${getEngineLabel(res.engineUsed)}）`
-                : `翻译中 ${doneCount}/${this.cues.length} · ${getEngineLabel(res.engineUsed)}`;
-
-            if (!this.schedulerWake) {
-              const isLlm = this.settings.engine === 'openai' || this.settings.engine === 'gemini';
-              await new Promise((r) => setTimeout(r, isLlm ? 300 : 180));
-            }
-          } else {
-            const rawErr = (res && res.error) || '翻译请求失败';
-            const isInvalidated = /context invalidated/i.test(rawErr) || !chrome.runtime || !chrome.runtime.id;
-            this.lastError = isInvalidated
-              ? '扩展已更新，请按 ⌘R 刷新当前视频页后生效'
-              : rawErr;
-            this.statusText = isInvalidated ? this.lastError : `翻译出错：${this.lastError}`;
-            this.overlay.showToast(
-              isInvalidated ? this.lastError : `翻译失败：${this.lastError}`,
-              'err',
-              5000
-            );
-            break;
+          if (!this.schedulerWake) {
+            const isLlm = this.settings.engine === 'openai' || this.settings.engine === 'gemini';
+            await new Promise((r) => setTimeout(r, isLlm ? 260 : 160));
           }
         }
       } finally {
         this.schedulerRunning = false;
-        if (this.schedulerWake && token === this.sessionToken && this.settings.enabled) {
+        if (
+          this.schedulerWake &&
+          token === this.sessionToken &&
+          this.settings.enabled &&
+          Date.now() >= this.errorCooldownUntil
+        ) {
           this.runScheduler(token);
         }
       }
