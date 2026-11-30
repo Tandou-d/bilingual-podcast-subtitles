@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>双语播客字幕</title>
+    <link rel="stylesheet" href="standalone.css" />
+  </head>
+  <body>
+    <div class="pip-root" id="pipRoot">
+      <header class="pip-bar">
+        <div class="pip-meta">
+          <span class="pip-badge">播客字幕</span>
+          <span class="pip-title" id="pipTitle">正在连接视频标签页…</span>
+          <span class="pip-time" id="pipTime">00:00</span>
+        </div>
+        <div class="pip-controls">
+          <button type="button" class="pip-btn" id="rewindBtn" title="后退 5 秒">-5s</button>
+          <button type="button" class="pip-btn" id="playBtn" title="播放 / 暂停">⏯</button>
+          <button type="button" class="pip-btn" id="fwdBtn" title="前进 5 秒">+5s</button>
+          <button type="button" class="pip-btn" id="smallerBtn" title="减小字号">A-</button>
+          <button type="button" class="pip-btn" id="largerBtn" title="增大字号">A+</button>
+          <button type="button" class="pip-btn" id="themeBtn" title="切换 Apple 浅色 / 深色毛玻璃">浅色</button>
+          <button type="button" class="pip-btn" id="modeBtn" title="切换单句 / 播客流模式">极简条</button>
+        </div>
+      </header>
+      <main class="pip-body mode-podcast" id="pipBody">
+        <div class="pip-empty">正在等待视频字幕同步…</div>
+      </main>
+    </div>
+
+    <script src="../shared/defaults.js"></script>
+    <script src="standalone.js"></script>
+  </body>
+</html>

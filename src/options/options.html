@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube 双语字幕 Pro · 高级设置</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <span class="badge">双</span>
+          <div>
+            <h1>YouTube 双语字幕 Pro · 设置中心</h1>
+            <p>配置免费引擎、大模型 API（支持 DeepSeek / OpenAI / Gemini / Ollama）与字幕外观</p>
+          </div>
+        </div>
+        <div class="top-actions">
+          <span id="saveBanner" class="save-banner"></span>
+          <button id="saveBtn" class="btn btn-primary">保存设置</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="panel">
+          <h2>1. 选择默认翻译引擎</h2>
+          <div class="engine-grid" id="engineGrid"></div>
+
+          <div class="inline-row">
+            <label class="field">
+              <span>默认目标语言</span>
+              <select id="targetLangSelect" class="input"></select>
+            </label>
+            <label class="checkbox-card">
+              <input type="checkbox" id="fallbackToggle" />
+              <div>
+                <strong>大模型失败时自动降级到免费引擎</strong>
+                <span>API 余额不足、限流或断网时无缝切换为 Google / 微软翻译，不中断观影</span>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>2. OpenAI 兼容大模型配置</h2>
+              <p class="muted">支持 DeepSeek、OpenAI、硅基流动、OpenRouter、本地 Ollama 等任意 `/v1/chat/completions` 接口</p>
+            </div>
+            <button id="testOpenAiBtn" class="btn btn-secondary">测试此配置</button>
+          </div>
+
+          <div class="preset-bar" id="presetBar"></div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>API Base URL</span>
+              <input type="text" id="openaiBaseUrl" class="input" placeholder="https://api.deepseek.com/v1" />
+            </label>
+            <label class="field">
+              <span>模型名称 (Model)</span>
+              <input type="text" id="openaiModel" class="input" placeholder="deepseek-chat" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>API Key（本地 Ollama 可留空）</span>
+            <div class="secret-row">
+              <input type="password" id="openaiApiKey" class="input" placeholder="sk-..." autocomplete="off" />
+              <button type="button" class="btn btn-ghost toggle-secret" data-target="openaiApiKey">显示</button>
+            </div>
+          </label>
+
+          <label class="field">
+            <span>自定义翻译风格 / 术语提示（可选）</span>
+            <textarea id="openaiPrompt" class="input textarea" rows="2" placeholder="例如：保留 Transformer、KV Cache 等 AI 专业术语英文，译文风格偏向自然口语"></textarea>
+          </label>
+
+          <div id="openaiTestResult" class="test-result" hidden></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>3. Google Gemini 原生 API 配置</h2>
+              <p class="muted">直连 Gemini 结构化 JSON 接口，响应极快，适合长视频精准意译</p>
+            </div>
+            <div class="btn-group">
+              <button id="fetchGeminiModelsBtn" class="btn btn-secondary">拉取可用模型</button>
+              <button id="testGeminiBtn" class="btn btn-secondary">测试此配置</button>
+            </div>
+          </div>
+
+          <div class="preset-bar" id="geminiPresetBar"></div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>Gemini API Key</span>
+              <div class="secret-row">
+                <input type="password" id="geminiApiKey" class="input" placeholder="AIza..." autocomplete="off" />
+                <button type="button" class="btn btn-ghost toggle-secret" data-target="geminiApiKey">显示</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>模型名称 (Model)</span>
+              <input type="text" id="geminiModel" class="input" placeholder="gemini-3.5-flash-lite" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>自定义翻译风格 / 术语提示（可选）</span>
+            <textarea id="geminiPrompt" class="input textarea" rows="2" placeholder="例如：风格贴近科技博主口语，简洁有力"></textarea>
+          </label>
+
+          <div id="geminiTestResult" class="test-result" hidden></div>
+        </section>
+
+        <section class="panel">
+          <h2>4. 字幕实时预览与精细样式</h2>
+          <div class="preview-stage">
+            <div class="preview-box" id="previewBox">
+              <div class="preview-trans" id="previewTrans">今天我们来深入拆解 Transformer 底层到底是如何工作的。</div>
+              <div class="preview-orig" id="previewOrig">Today we're going to break down how Transformers actually work under the hood.</div>
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <label class="field">
+              <span>显示模式</span>
+              <select id="displayModeSelect" class="input">
+                <option value="bilingual-trans-top">双语（译文在上）</option>
+                <option value="bilingual-orig-top">双语（原文在上）</option>
+                <option value="trans-only">仅显示译文</option>
+                <option value="orig-only">仅显示原文</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>译文字号 (<b id="lblTransSize">22px</b>)</span>
+              <input type="range" id="transFontSize" min="14" max="36" step="1" />
+            </label>
+            <label class="field">
+              <span>原文字号 (<b id="lblOrigSize">15px</b>)</span>
+              <input type="range" id="origFontSize" min="11" max="28" step="1" />
+            </label>
+            <label class="field">
+              <span>背景不透明度 (<b id="lblBgOpacity">72%</b>)</span>
+              <input type="range" id="bgOpacity" min="0" max="95" step="5" />
+            </label>
+            <label class="field">
+              <span>最大宽度 (<b id="lblMaxWidth">84%</b>)</span>
+              <input type="range" id="maxWidthPercent" min="50" max="96" step="2" />
+            </label>
+            <label class="field">
+              <span>距底部位置 (<b id="lblBottom">8%</b>)</span>
+              <input type="range" id="bottomOffsetPercent" min="2" max="50" step="1" />
+            </label>
+          </div>
+
+          <div class="form-grid-3">
+            <label class="field">
+              <span>译文颜色</span>
+              <input type="color" id="transColor" class="color-input" />
+            </label>
+            <label class="field">
+              <span>原文颜色</span>
+              <input type="color" id="origColor" class="color-input" />
+            </label>
+            <label class="field">
+              <span>文字描边与增强功能</span>
+              <div class="inline-checks">
+                <label><input type="checkbox" id="textOutline" /> 描边阴影</label>
+                <label><input type="checkbox" id="smartMerge" /> 智能整句合并</label>
+                <label><input type="checkbox" id="hoverToPause" /> 悬停暂停</label>
+                <label><input type="checkbox" id="enableAllSites" /> 支持其他视频网站</label>
+                <label><input type="checkbox" id="autoPopoutOnMinimize" /> 切后台/最小化自动弹出播客窗</label>
+              </div>
+            </label>
+          </div>
+        </section>
+
+        <section class="panel panel-danger">
+          <div class="panel-head">
+            <div>
+              <h2>5. 快捷键与数据管理</h2>
+              <p class="muted">在视频页面按 <code>Alt + B</code> 开关双语字幕，按 <code>Alt + P</code> 启动 <strong>系统级始终置顶</strong> 的播客字幕悬浮窗；拖拽字幕条可自由上下定位。</p>
+            </div>
+            <div class="btn-group">
+              <button id="clearCacheBtn" class="btn btn-secondary">清空本地翻译缓存</button>
+              <button id="resetBtn" class="btn btn-danger">恢复默认设置</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="../shared/defaults.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

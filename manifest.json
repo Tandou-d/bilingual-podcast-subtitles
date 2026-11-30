@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "全站视频双语字幕 Pro",
+  "version": "1.1.0",
+  "description": "YouTube 及全站 HTML5 视频原生双语字幕：智能整句合并零闪烁、独立置顶播客悬浮字幕窗、免 Key 免费翻译 + 大模型 API 自由切换",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "全站视频双语字幕 Pro",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "src/options/options.html",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "src/background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "src/content/page-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "src/shared/defaults.js",
+        "src/content/parser.js",
+        "src/content/segmenter.js",
+        "src/content/cache.js",
+        "src/content/site-adapter.js",
+        "src/content/overlay.js",
+        "src/content/pip.js",
+        "src/content/main.js"
+      ],
+      "css": [
+        "src/content/overlay.css"
+      ],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ]
+}

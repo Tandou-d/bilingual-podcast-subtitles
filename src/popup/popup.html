@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>YouTube 双语字幕 Pro</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="brand">
+          <span class="brand-badge">双</span>
+          <div>
+            <h1 class="brand-title">全站视频双语字幕</h1>
+            <p class="brand-sub">Alt+B 开关 · Alt+P 置顶播客悬浮窗</p>
+          </div>
+        </div>
+        <div class="header-right">
+          <button id="openOptionsBtn" class="icon-btn" title="大模型 API 与高级设置">⚙️</button>
+          <label class="switch" title="开启或关闭双语字幕">
+            <input type="checkbox" id="enabledToggle" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </header>
+
+      <section class="card status-card" id="statusCard">
+        <div class="status-top">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="status-text" id="statusText">正在检测当前标签页…</span>
+        </div>
+        <div class="video-controls" id="videoControls" hidden>
+          <select id="trackSelect" class="select select-sm" title="切换源字幕轨道"></select>
+          <div class="action-row">
+            <button id="openPipBtn" class="btn btn-primary" title="打开独立播客字幕窗（网页内点播放器图标可系统级始终置顶）">独立悬浮窗</button>
+            <button id="toggleDrawerBtn" class="btn btn-secondary">字幕列表</button>
+            <button id="exportSrtBtn" class="btn btn-secondary">SRT</button>
+            <button id="reloadBtn" class="btn btn-secondary">重载</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-label">翻译引擎与语言</div>
+        <div class="grid-2">
+          <label class="field">
+            <span>翻译引擎</span>
+            <select id="engineSelect" class="select"></select>
+          </label>
+          <label class="field">
+            <span>目标语言</span>
+            <select id="targetLangSelect" class="select"></select>
+          </label>
+        </div>
+        <div id="apiHint" class="api-hint" hidden>
+          <span>当前大模型尚未填写 API Key，请先配置或切换回免费引擎</span>
+          <button id="goConfigApiBtn" class="link-btn">去配置 →</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-label">显示模式与交互</div>
+        <div class="segmented" id="displayModeGroup">
+          <button type="button" data-mode="bilingual-trans-top">译上原下</button>
+          <button type="button" data-mode="bilingual-orig-top">原上译下</button>
+          <button type="button" data-mode="trans-only">仅译文</button>
+          <button type="button" data-mode="orig-only">仅原文</button>
+        </div>
+
+        <div class="toggle-list">
+          <label class="toggle-row">
+            <span>切后台 / 最小化自动弹出播客字幕窗</span>
+            <input type="checkbox" id="autoPopoutToggle" />
+          </label>
+          <label class="toggle-row">
+            <span>支持其他视频网站（B站/Coursera/TED/通用）</span>
+            <input type="checkbox" id="enableAllSitesToggle" />
+          </label>
+          <label class="toggle-row">
+            <span>智能整句合并（防断句闪烁）</span>
+            <input type="checkbox" id="smartMergeToggle" />
+          </label>
+          <label class="toggle-row">
+            <span>鼠标悬停字幕自动暂停</span>
+            <input type="checkbox" id="hoverPauseToggle" />
+          </label>
+          <label class="toggle-row">
+            <span>隐藏网站原生字幕</span>
+            <input type="checkbox" id="hideNativeToggle" />
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-label">字幕外观（实时生效）</div>
+        <div class="range-row">
+          <div class="range-head">
+            <span>译文字号</span>
+            <strong id="transSizeVal">22px</strong>
+          </div>
+          <input type="range" id="transSizeRange" min="14" max="36" step="1" />
+        </div>
+        <div class="range-row">
+          <div class="range-head">
+            <span>原文字号</span>
+            <strong id="origSizeVal">15px</strong>
+          </div>
+          <input type="range" id="origSizeRange" min="11" max="28" step="1" />
+        </div>
+        <div class="range-row">
+          <div class="range-head">
+            <span>背景透明度</span>
+            <strong id="bgOpacityVal">72%</strong>
+          </div>
+          <input type="range" id="bgOpacityRange" min="0" max="95" step="5" />
+        </div>
+        <div class="color-row">
+          <span>译文颜色</span>
+          <div class="swatches" id="colorSwatches">
+            <button type="button" class="swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="纯白"></button>
+            <button type="button" class="swatch" data-color="#FDE047" style="background:#FDE047" title="影院暖黄"></button>
+            <button type="button" class="swatch" data-color="#67E8F9" style="background:#67E8F9" title="晴青"></button>
+            <button type="button" class="swatch" data-color="#86EFAC" style="background:#86EFAC" title="薄荷绿"></button>
+            <button type="button" class="swatch" data-color="#FDBA74" style="background:#FDBA74" title="暖橙"></button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <button id="openFullOptionsBtn" class="btn btn-primary btn-block">
+          配置 DeepSeek / OpenAI / Gemini / Ollama 大模型 API
+        </button>
+      </footer>
+    </div>
+
+    <script src="../shared/defaults.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
