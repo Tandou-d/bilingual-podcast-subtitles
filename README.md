@@ -32,13 +32,23 @@
 
 ---
 
-## 🚀 10 秒安装 / Quick Install (Chrome / Edge / Arc / Brave)
+## 🚀 10 秒安装 / Quick Install
 
+### 桌面端（Chrome / Edge / Arc / Brave）
 1. 前往本仓库右侧 **Releases** 下载最新的 `bilingual-podcast-subtitles-v1.1.1.zip` 并解压（或直接 `git clone` 本仓库）。
 2. 在浏览器地址栏输入 `chrome://extensions/` 并回车。
 3. 打开右上角 **开发者模式（Developer mode）**。
 4. 点击左上角 **加载已解压的扩展程序（Load unpacked）**，选择解压后的文件夹即可。
 5. 打开任意 YouTube 或带字幕视频网页，字幕将自动以双语显示！
+
+### 📱 iPhone / iPad Safari（油猴脚本版，免费无过期）
+1. 在 App Store 下载免费开源的 Safari 扩展 **[Userscripts](https://apps.apple.com/app/userscripts/id1463298887)**（或 **Stay**）。
+2. 在 iPhone「设置 → Safari 浏览器 → 扩展」中开启 **Userscripts** 并允许访问所有网站。
+3. 在 iPhone 上下载或导入脚本链接：  
+   `https://raw.githubusercontent.com/Tandou-d/bilingual-podcast-subtitles/main/mobile/bilingual-podcast-subtitles.user.js`
+4. 用 **Safari** 打开 `https://m.youtube.com` 播放视频：
+   - 竖屏默认在**视频下方**显示 Apple 毛玻璃播客双语栏（不遮挡视频画面），支持 `-5s` 快退、展开历史句点击回跳；
+   - 可一键切换 **画内悬浮 / 画下播客栏**、**深色 / 浅色毛玻璃**，并支持在底部设置面板里配置 Gemini / DeepSeek API Key！
 
 ---
 

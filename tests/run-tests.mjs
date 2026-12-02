@@ -69,6 +69,12 @@ await test('content scripts are 100% TrustedHTML safe (no innerHTML / outerHTML 
       `Unsafe HTML sink found in src/content/${file} (blocked by YouTube Trusted Types CSP)`
     );
   }
+  const mobileScript = fs.readFileSync(
+    path.join(rootDir, 'mobile/bilingual-podcast-subtitles.user.js'),
+    'utf8'
+  );
+  assert.ok(mobileScript.includes('==UserScript==') && mobileScript.includes('@match        https://m.youtube.com/*'));
+  assert.equal(/\b(innerHTML|outerHTML|insertAdjacentHTML)\b/.test(mobileScript), false);
 });
 
 await test('parser: parses YouTube json3 with ASR aAppend and rolling repeats', () => {
